@@ -1,18 +1,20 @@
 'use client'
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
-import DashboardLayout from '@/components/layout/DashboardLayout'
-import { useAuth } from '@/hooks/useAuth'
-import { createClient } from '@/lib/supabase/client'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { Avatar } from '@/components/ui/Avatar'
-import { Badge } from '@/components/ui/Badge'
-import { formatDate, timeAgo } from '@/lib/utils'
-import type { WasteScan, CleaningEvent, UserAchievement, Profile } from '@/lib/types'
+import DashboardLayout from '@/frontend/components/layout/DashboardLayout'
+import { useAuth, isSupabaseConfigured } from '@/frontend/hooks/useAuth'
+import { createClient } from '@/frontend/services/supabaseClient'
+import { loadDemoState, STORE_UPDATED_EVENT } from '@/frontend/store/demoStore'
+import { CURATED_CLEANING_DRIVES } from '@/shared/data/kdmcData'
+import { LoadingSpinner } from '@/frontend/components/ui/LoadingSpinner'
+import { EmptyState } from '@/frontend/components/ui/EmptyState'
+import { Avatar } from '@/frontend/components/ui/Avatar'
+import { Badge } from '@/frontend/components/ui/Badge'
+import { formatDate, timeAgo } from '@/shared/utils'
+import type { WasteScan, CleaningEvent, UserAchievement, Profile } from '@/shared/types'
 import {
   Trophy, CalendarCheck, Users, Camera, BookOpen, ArrowRight,
-  Recycle, MapPin, Award, Sparkles,
+  Recycle, MapPin, Award, Sparkles, Map, Building2, Mic,
 } from 'lucide-react'
 
 export default function DashboardPage() {
@@ -26,18 +28,43 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!user) return
+    if (!isSupabaseConfigured) {
+      const syncDemo = () => {
+        const s = loadDemoState()
+        setRecentScans(s.scans.slice(0, 5))
+        setUpcomingEvents(CURATED_CLEANING_DRIVES.slice(0, 4))
+        setLeaderboard([
+          { id: 'l-1', full_name: 'Aarav Kulkarni (Ward B)', total_points: 680, city: 'Kalyan West' },
+          { id: 'l-2', full_name: 'Priya Deshmukh (Ward F)', total_points: 540, city: 'Dombivli East' },
+          { id: user.id, full_name: user.full_name, total_points: s.total_points, city: user.city },
+          { id: 'l-3', full_name: 'Rohan Patil (Ward G)', total_points: 290, city: 'Dombivli West' },
+        ].sort((a, b) => (b.total_points || 0) - (a.total_points || 0)))
+        setLoading(false)
+      }
+      const id = setTimeout(syncDemo, 0)
+      window.addEventListener(STORE_UPDATED_EVENT, syncDemo)
+      return () => {
+        clearTimeout(id)
+        window.removeEventListener(STORE_UPDATED_EVENT, syncDemo)
+      }
+    }
     const fetchData = async () => {
-      const [scans, events, badges, leaders] = await Promise.all([
-        supabase.from('waste_scans').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(5),
-        supabase.from('event_registrations').select('*, cleaning_events(*)').eq('user_id', user.id).eq('status', 'registered').limit(5),
-        supabase.from('user_achievements').select('*, achievements(*)').eq('user_id', user.id).order('earned_at', { ascending: false }).limit(6),
-        supabase.from('profiles').select('id, full_name, avatar_url, total_points, city').order('total_points', { ascending: false }).limit(5),
-      ])
-      setRecentScans(scans.data || [])
-      setUpcomingEvents((events.data || []).map((r: Record<string, unknown>) => r.cleaning_events as CleaningEvent).filter(Boolean))
-      setAchievements(badges.data || [])
-      setLeaderboard(leaders.data || [])
-      setLoading(false)
+      try {
+        const [scans, events, badges, leaders] = await Promise.all([
+          supabase.from('waste_scans').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(5),
+          supabase.from('event_registrations').select('*, cleaning_events(*)').eq('user_id', user.id).eq('status', 'registered').limit(5),
+          supabase.from('user_achievements').select('*, achievements(*)').eq('user_id', user.id).order('earned_at', { ascending: false }).limit(6),
+          supabase.from('profiles').select('id, full_name, avatar_url, total_points, city').order('total_points', { ascending: false }).limit(5),
+        ])
+        setRecentScans(scans.data || [])
+        setUpcomingEvents((events.data || []).map((r: Record<string, unknown>) => r.cleaning_events as CleaningEvent).filter(Boolean))
+        setAchievements(badges.data || [])
+        setLeaderboard(leaders.data || [])
+      } catch {
+        // Ignore fetch errors in local preview mode
+      } finally {
+        setLoading(false)
+      }
     }
     fetchData()
   }, [user, supabase])
@@ -50,10 +77,17 @@ export default function DashboardPage() {
   ]
 
   const quickActions = [
-    { label: 'Scan Waste', icon: Camera, href: '/dashboard/scanner', color: 'from-green-500 to-green-700' },
-    { label: 'Find Groups', icon: Users, href: '/dashboard/community', color: 'from-blue-500 to-blue-700' },
-    { label: 'Join Drive', icon: CalendarCheck, href: '/dashboard/drives', color: 'from-purple-500 to-purple-700' },
-    { label: 'Learn Recycling', icon: BookOpen, href: '/dashboard/learn', color: 'from-orange-500 to-orange-700' },
+    { label: 'Live Drive Map', icon: Map, href: '/dashboard/map', color: 'from-green-600 to-emerald-700' },
+    { label: 'Smart Disposal AI', icon: Sparkles, href: '/dashboard/guidance', color: 'from-blue-500 to-blue-700' },
+    { label: 'KDMC Municipal', icon: Building2, href: '/dashboard/municipal', color: 'from-teal-500 to-cyan-700' },
+    { label: 'Voice AI Assistant', icon: Mic, href: '/dashboard/assistant', color: 'from-purple-500 to-violet-700' },
+  ]
+
+  const secondaryActions = [
+    { label: 'Scan Waste', icon: Camera, href: '/dashboard/scanner' },
+    { label: 'Find Groups', icon: Users, href: '/dashboard/community' },
+    { label: 'Join Drive', icon: CalendarCheck, href: '/dashboard/drives' },
+    { label: 'Learn Recycling', icon: BookOpen, href: '/dashboard/learn' },
   ]
 
   return (
@@ -88,13 +122,27 @@ export default function DashboardPage() {
         </div>
 
         {/* Quick Actions */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
           {quickActions.map((action) => (
             <Link key={action.label} href={action.href}
               className={`bg-gradient-to-br ${action.color} text-white rounded-2xl p-5 hover:scale-[1.02] transition-transform shadow-sm`}>
               <action.icon className="h-8 w-8 mb-3 opacity-90" />
               <p className="font-semibold">{action.label}</p>
               <ArrowRight className="h-4 w-4 mt-2 opacity-70" />
+            </Link>
+          ))}
+        </div>
+
+        {/* Core Shortcuts */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          {secondaryActions.map((action) => (
+            <Link key={action.label} href={action.href}
+              className="card p-3.5 flex items-center gap-3 hover:shadow-md transition-shadow">
+              <div className="p-2 rounded-xl bg-green-50 text-green-700">
+                <action.icon className="h-4 w-4" />
+              </div>
+              <span className="text-sm font-medium text-gray-800 flex-1">{action.label}</span>
+              <ArrowRight className="h-3.5 w-3.5 text-gray-400" />
             </Link>
           ))}
         </div>

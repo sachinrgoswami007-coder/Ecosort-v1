@@ -1,14 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerSupabaseClient, createServiceRoleClient } from '@/lib/supabase/server'
+import { createServerSupabaseClient, createServiceRoleClient } from '@/backend/db/supabaseServer'
+import { DEFAULT_LEARNING_GUIDES } from '@/shared/data/learningGuidesData'
+import { POINT_RULES } from '@/shared/data/rewardsData'
+
+const isSupabaseConfigured = Boolean(
+  process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+    process.env.SUPABASE_SERVICE_ROLE_KEY &&
+    process.env.NEXT_PUBLIC_SUPABASE_URL !== 'your_supabase_project_url'
+)
 
 export async function POST(request: NextRequest) {
   try {
+    const { content_id, score, max_score } = await request.json()
+    if (!content_id) return NextResponse.json({ error: 'Content ID required' }, { status: 400 })
+
+    if (!isSupabaseConfigured) {
+      const guide = DEFAULT_LEARNING_GUIDES.find((g) => g.id === content_id)
+      return NextResponse.json({
+        success: true,
+        points_awarded: guide?.points_reward || POINT_RULES.LEARNING_COMPLETE,
+        demoMode: true,
+      })
+    }
+
     const supabase = await createServerSupabaseClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-    const { content_id, score, max_score } = await request.json()
-    if (!content_id) return NextResponse.json({ error: 'Content ID required' }, { status: 400 })
 
     const serviceClient = createServiceRoleClient()
 

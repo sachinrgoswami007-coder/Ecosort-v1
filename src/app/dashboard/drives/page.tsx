@@ -105,9 +105,8 @@ export default function DrivesPage() {
             ...(user?.role !== 'user' ? [{ key: 'organize' as const, label: 'Organize' }] : []),
           ].map((t) => (
             <button key={t.key} onClick={() => setTab(t.key)}
-              className={`px-4 py-2 rounded-xl font-medium text-sm whitespace-nowrap transition-all ${
-                tab === t.key ? 'bg-green-700 text-white' : 'bg-white text-gray-600 hover:bg-green-50 border border-green-100'
-              }`}>{t.label}</button>
+              className={`px-4 py-2 rounded-xl font-medium text-sm whitespace-nowrap transition-all ${tab === t.key ? 'bg-green-700 text-white' : 'bg-white text-gray-600 hover:bg-green-50 border border-green-100'
+                }`}>{t.label}</button>
           ))}
         </div>
 

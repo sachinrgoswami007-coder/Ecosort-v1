@@ -1,15 +1,16 @@
 'use client'
 import React, { useState, useEffect } from 'react'
-import DashboardLayout from '@/components/layout/DashboardLayout'
-import { useAuth } from '@/hooks/useAuth'
-import { createClient } from '@/lib/supabase/client'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { Avatar } from '@/components/ui/Avatar'
-import { Badge } from '@/components/ui/Badge'
-import { formatDate } from '@/lib/utils'
-import type { PointTransaction, Achievement, UserAchievement } from '@/lib/types'
-import { User, Trophy, Calendar, Camera, Users, Edit, Save, X, TrendingUp, Award } from 'lucide-react'
+import DashboardLayout from '@/frontend/components/layout/DashboardLayout'
+import { useAuth, isSupabaseConfigured } from '@/frontend/hooks/useAuth'
+import { createClient } from '@/frontend/services/supabaseClient'
+import { loadDemoState } from '@/frontend/store/demoStore'
+import { LoadingSpinner } from '@/frontend/components/ui/LoadingSpinner'
+import { EmptyState } from '@/frontend/components/ui/EmptyState'
+import { Avatar } from '@/frontend/components/ui/Avatar'
+import { Badge } from '@/frontend/components/ui/Badge'
+import { formatDate } from '@/shared/utils'
+import type { PointTransaction, Achievement, UserAchievement } from '@/shared/types'
+import { Trophy, Calendar, Camera, Users, Edit, Save, X, TrendingUp, Award } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export default function ProfilePage() {
@@ -28,28 +29,126 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!user) return
+    if (!isSupabaseConfigured) {
+      const id = setTimeout(() => {
+        const s = loadDemoState()
+        const demoTx: PointTransaction[] = s.scans.slice(0, 10).map((scan) => ({
+          id: `tx-${scan.id}`,
+          user_id: user.id,
+          points: scan.points_awarded || 0,
+          transaction_type: 'scan',
+          description: `Scanned: ${scan.waste_name}`,
+          reference_id: scan.id,
+          reference_type: 'waste_scan',
+          created_at: scan.created_at,
+        }))
+        setTransactions(demoTx)
+        setAchievements([
+          {
+            id: 'ach-1',
+            name: 'First Scan',
+            description: 'Complete your first waste scan',
+            icon: '🔍',
+            badge_color: '#22c55e',
+            requirement_type: 'scans',
+            requirement_value: 1,
+            points_reward: 10,
+            created_at: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'ach-2',
+            name: 'Ward Connector',
+            description: 'Join your first local ward group',
+            icon: '👥',
+            badge_color: '#22c55e',
+            requirement_type: 'groups',
+            requirement_value: 1,
+            points_reward: 25,
+            created_at: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'ach-3',
+            name: '3-Day Eco Streak',
+            description: 'Log eco actions 3 days in a row',
+            icon: '🔥',
+            badge_color: '#f59e0b',
+            requirement_type: 'streak',
+            requirement_value: 3,
+            points_reward: 15,
+            created_at: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'ach-4',
+            name: 'Zomato Tier (500 pts)',
+            description: 'Reach 500 points for Certificates & Vouchers',
+            icon: '🏆',
+            badge_color: '#16a34a',
+            requirement_type: 'points',
+            requirement_value: 500,
+            points_reward: 50,
+            created_at: '2026-01-01T00:00:00.000Z',
+          },
+        ])
+        const earned: UserAchievement[] = []
+        if (s.waste_scans_count >= 1) {
+          earned.push({ id: 'ua-1', user_id: user.id, achievement_id: 'ach-1', earned_at: new Date().toISOString() })
+        }
+        if (s.joined_group_ids.length >= 1) {
+          earned.push({ id: 'ua-2', user_id: user.id, achievement_id: 'ach-2', earned_at: new Date().toISOString() })
+        }
+        if (s.streak_days >= 3) {
+          earned.push({ id: 'ua-3', user_id: user.id, achievement_id: 'ach-3', earned_at: new Date().toISOString() })
+        }
+        if (s.total_points >= 500) {
+          earned.push({ id: 'ua-4', user_id: user.id, achievement_id: 'ach-4', earned_at: new Date().toISOString() })
+        }
+        setUserAchievements(earned)
+        setLoading(false)
+      }, 0)
+      return () => clearTimeout(id)
+    }
+    const fetchData = async () => {
+      try {
+        const [txRes, achRes, uaRes] = await Promise.all([
+          supabase.from('point_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
+          supabase.from('achievements').select('*').order('requirement_value'),
+          supabase.from('user_achievements').select('*, achievements(*)').eq('user_id', user.id),
+        ])
+        setTransactions(txRes.data || [])
+        setAchievements(achRes.data || [])
+        setUserAchievements(uaRes.data || [])
+      } catch {
+        // Ignore
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchData()
+  }, [user, supabase])
+
+  const startEditing = () => {
+    if (!user) return
     setFullName(user.full_name || '')
     setCity(user.city || '')
     setBio(user.bio || '')
     setInterests((user.environmental_interests || []).join(', '))
-    const fetchData = async () => {
-      const [txRes, achRes, uaRes] = await Promise.all([
-        supabase.from('point_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
-        supabase.from('achievements').select('*').order('requirement_value'),
-        supabase.from('user_achievements').select('*, achievements(*)').eq('user_id', user.id),
-      ])
-      setTransactions(txRes.data || [])
-      setAchievements(achRes.data || [])
-      setUserAchievements(uaRes.data || [])
-      setLoading(false)
-    }
-    fetchData()
-  }, [user, supabase])
+    setEditing(true)
+  }
 
   const handleSave = async () => {
     if (!user) return
     setSaving(true)
     try {
+      if (!isSupabaseConfigured) {
+        localStorage.setItem(
+          'ecosort_demo_user',
+          JSON.stringify({ full_name: fullName.trim() || user.full_name, email: user.email })
+        )
+        toast.success('Profile updated!')
+        setEditing(false)
+        refreshProfile()
+        return
+      }
       const { error } = await supabase.from('profiles').update({
         full_name: fullName.trim(), city: city.trim(), bio: bio.trim(),
         environmental_interests: interests.split(',').map((i) => i.trim()).filter(Boolean),
@@ -103,7 +202,7 @@ export default function ProfilePage() {
                       {user!.environmental_interests.map((i) => <Badge key={i} variant="success">{i}</Badge>)}
                     </div>
                   )}
-                  <button onClick={() => setEditing(true)} className="btn-secondary text-sm mt-3 flex items-center gap-1"><Edit className="h-4 w-4" /> Edit Profile</button>
+                  <button onClick={startEditing} className="btn-secondary text-sm mt-3 flex items-center gap-1"><Edit className="h-4 w-4" /> Edit Profile</button>
                 </>
               )}
             </div>

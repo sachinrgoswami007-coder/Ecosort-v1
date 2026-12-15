@@ -1,13 +1,15 @@
 'use client'
 import React, { useState, useEffect, Suspense } from 'react'
 import { useParams } from 'next/navigation'
-import DashboardLayout from '@/components/layout/DashboardLayout'
-import { useAuth } from '@/hooks/useAuth'
-import { createClient } from '@/lib/supabase/client'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { Badge } from '@/components/ui/Badge'
-import type { LearningContent } from '@/lib/types'
+import DashboardLayout from '@/frontend/components/layout/DashboardLayout'
+import { useAuth, isSupabaseConfigured } from '@/frontend/hooks/useAuth'
+import { createClient } from '@/frontend/services/supabaseClient'
+import { completeDemoGuide, loadDemoState } from '@/frontend/store/demoStore'
+import { DEFAULT_LEARNING_GUIDES } from '@/shared/data/learningGuidesData'
+import { LoadingSpinner } from '@/frontend/components/ui/LoadingSpinner'
+import { EmptyState } from '@/frontend/components/ui/EmptyState'
+import { Badge } from '@/frontend/components/ui/Badge'
+import type { LearningContent } from '@/shared/types'
 import { BookOpen, CheckCircle, Award, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
@@ -23,20 +25,33 @@ function LearnDetailContent() {
 
   useEffect(() => {
     if (!id || !user) return
+    if (!isSupabaseConfigured) {
+      const timer = setTimeout(() => {
+        const found = DEFAULT_LEARNING_GUIDES.find((g) => g.id === id) || null
+        setContent(found)
+        setCompleted(loadDemoState().completed_guides.includes(id as string))
+        setLoading(false)
+      }, 0)
+      return () => clearTimeout(timer)
+    }
     const fetchData = async () => {
-      const { data } = await supabase.from('learning_content').select('*').eq('id', id).single()
-      setContent(data)
-      // Check if already completed today
-      const today = new Date().toISOString().split('T')[0]
-      const { data: attempt } = await supabase
-        .from('quiz_attempts')
-        .select('id')
-        .eq('user_id', user.id)
-        .eq('content_id', id as string)
-        .gte('created_at', today)
-        .limit(1)
-      setCompleted((attempt || []).length > 0)
-      setLoading(false)
+      try {
+        const { data } = await supabase.from('learning_content').select('*').eq('id', id).single()
+        setContent(data || DEFAULT_LEARNING_GUIDES.find((g) => g.id === id) || null)
+        const today = new Date().toISOString().split('T')[0]
+        const { data: attempt } = await supabase
+          .from('quiz_attempts')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('content_id', id as string)
+          .gte('created_at', today)
+          .limit(1)
+        setCompleted((attempt || []).length > 0)
+      } catch {
+        setContent(DEFAULT_LEARNING_GUIDES.find((g) => g.id === id) || null)
+      } finally {
+        setLoading(false)
+      }
     }
     fetchData()
   }, [id, user, supabase])
@@ -45,6 +60,18 @@ function LearnDetailContent() {
     if (!user || !id) return
     setCompleting(true)
     try {
+      if (!isSupabaseConfigured) {
+        const res = completeDemoGuide(id as string, content?.title || 'Recycling Guide')
+        if (res.alreadyDone) {
+          toast('You already earned points for this guide')
+          setCompleted(true)
+        } else {
+          toast.success(`Completed! +${res.awarded} points`)
+          setCompleted(true)
+        }
+        refreshProfile()
+        return
+      }
       const res = await fetch('/api/learn/complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -59,15 +86,21 @@ function LearnDetailContent() {
     finally { setCompleting(false) }
   }
 
+  const renderInlineBold = (text: string) => {
+    return text.split(/\*\*(.*?)\*\*/g).map((segment, idx) =>
+      idx % 2 === 1 ? <strong key={idx} className="font-semibold text-gray-900">{segment}</strong> : segment
+    )
+  }
+
   const renderContent = (text: string) => {
     return text.split('\n').map((line, i) => {
       if (line.startsWith('# ')) return <h1 key={i} className="text-2xl font-bold text-green-800 mt-6 mb-3">{line.slice(2)}</h1>
       if (line.startsWith('## ')) return <h2 key={i} className="text-xl font-semibold text-green-700 mt-5 mb-2">{line.slice(3)}</h2>
       if (line.startsWith('### ')) return <h3 key={i} className="text-lg font-semibold text-green-600 mt-4 mb-2">{line.slice(4)}</h3>
-      if (line.startsWith('- ')) return <li key={i} className="ml-4 text-gray-700 list-disc">{line.slice(2).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').split('<strong>').map((part, j) => part.includes('</strong>') ? <strong key={j}>{part.replace('</strong>', '')}</strong> : part)}</li>
-      if (line.match(/^\d+\. /)) return <li key={i} className="ml-4 text-gray-700 list-decimal">{line.replace(/^\d+\. /, '')}</li>
-      if (line.trim() === '') return <br key={i} />
-      return <p key={i} className="text-gray-700 leading-relaxed">{line}</p>
+      if (line.startsWith('- ')) return <li key={i} className="ml-5 text-gray-700 list-disc my-1">{renderInlineBold(line.slice(2))}</li>
+      if (line.match(/^\d+\. /)) return <li key={i} className="ml-5 text-gray-700 list-decimal my-1">{renderInlineBold(line.replace(/^\d+\. /, ''))}</li>
+      if (line.trim() === '') return <div key={i} className="h-2" />
+      return <p key={i} className="text-gray-700 leading-relaxed my-1">{renderInlineBold(line)}</p>
     })
   }
 

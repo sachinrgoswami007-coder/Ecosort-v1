@@ -2,8 +2,9 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
-import { Leaf, Mail, Lock, Eye, EyeOff } from 'lucide-react'
+import { createClient } from '@/frontend/services/supabaseClient'
+import { isSupabaseConfigured } from '@/frontend/hooks/useAuth'
+import { Leaf, Mail, Lock, Eye, EyeOff, Info } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export default function LoginPage() {
@@ -18,6 +19,18 @@ export default function LoginPage() {
     e.preventDefault()
     if (!email || !password) {
       toast.error('Please fill in all fields')
+      return
+    }
+    if (!isSupabaseConfigured) {
+      localStorage.setItem(
+        'ecosort_demo_user',
+        JSON.stringify({
+          full_name: email.split('@')[0] || 'Eco Explorer',
+          email: email.trim(),
+        })
+      )
+      toast.success('Signed in with Local Demo Mode!')
+      router.push('/dashboard')
       return
     }
     setLoading(true)
@@ -67,7 +80,23 @@ export default function LoginPage() {
 
           <div className="card">
             <h2 className="text-2xl font-bold text-green-800 mb-2">Welcome back</h2>
-            <p className="text-gray-500 mb-6">Sign in to your account</p>
+            <p className="text-gray-500 mb-4">Sign in to your account</p>
+
+            {!isSupabaseConfigured && (
+              <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">Local Demo Mode Active</p>
+                  <p className="mt-0.5">
+                    Supabase is not configured in <code>.env.local</code>. Sign in with any credentials or{' '}
+                    <Link href="/dashboard" className="underline font-semibold text-green-800">
+                      open Dashboard directly
+                    </Link>
+                    .
+                  </p>
+                </div>
+              </div>
+            )}
 
             <form onSubmit={handleLogin} className="space-y-4">
               <div>

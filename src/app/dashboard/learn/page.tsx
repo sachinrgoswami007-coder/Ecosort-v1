@@ -1,12 +1,14 @@
 'use client'
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
-import DashboardLayout from '@/components/layout/DashboardLayout'
-import { createClient } from '@/lib/supabase/client'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { Badge } from '@/components/ui/Badge'
-import type { LearningContent } from '@/lib/types'
+import DashboardLayout from '@/frontend/components/layout/DashboardLayout'
+import { createClient } from '@/frontend/services/supabaseClient'
+import { isSupabaseConfigured } from '@/frontend/hooks/useAuth'
+import { DEFAULT_LEARNING_GUIDES } from '@/shared/data/learningGuidesData'
+import { LoadingSpinner } from '@/frontend/components/ui/LoadingSpinner'
+import { EmptyState } from '@/frontend/components/ui/EmptyState'
+import { Badge } from '@/frontend/components/ui/Badge'
+import type { LearningContent } from '@/shared/types'
 import { BookOpen, FileText, Video, HelpCircle, ArrowRight, Award } from 'lucide-react'
 
 const categories = ['All', 'waste-segregation', 'recycling', 'composting', 'plastic', 'e-waste']
@@ -23,10 +25,26 @@ export default function LearnPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (!isSupabaseConfigured) {
+      const id = setTimeout(() => {
+        setContent(DEFAULT_LEARNING_GUIDES)
+        setLoading(false)
+      }, 0)
+      return () => clearTimeout(id)
+    }
     const fetchContent = async () => {
-      const { data } = await supabase.from('learning_content').select('*').eq('is_published', true).order('order_index')
-      setContent(data || [])
-      setLoading(false)
+      try {
+        const { data } = await supabase
+          .from('learning_content')
+          .select('*')
+          .eq('is_published', true)
+          .order('order_index')
+        setContent(data && data.length > 0 ? data : DEFAULT_LEARNING_GUIDES)
+      } catch {
+        setContent(DEFAULT_LEARNING_GUIDES)
+      } finally {
+        setLoading(false)
+      }
     }
     fetchContent()
   }, [supabase])

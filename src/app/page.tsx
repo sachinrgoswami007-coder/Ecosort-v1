@@ -1,12 +1,16 @@
 import React from 'react'
 import Link from 'next/link'
-import { Leaf, Camera, Users, CalendarCheck, Trophy, ArrowRight, Recycle, MapPin, Award, ChevronRight, Sparkles } from 'lucide-react'
+import { Leaf, Camera, Users, CalendarCheck, Trophy, ArrowRight, Recycle, MapPin, Award, ChevronRight, Sparkles, Map, Building2, Mic } from 'lucide-react'
 
 export default function LandingPage() {
   const features = [
-    { icon: Camera, title: 'AI Waste Scanner', desc: 'Snap a photo and let AI identify the waste type, correct bin, and recycling options instantly.', color: 'from-green-500 to-emerald-600' },
-    { icon: Users, title: 'Community Groups', desc: 'Find eco-conscious people near you, create cleaning groups, and make a collective impact.', color: 'from-blue-500 to-cyan-600' },
-    { icon: CalendarCheck, title: 'Cleaning Drives', desc: 'Organize or join local cleanup events, track participation, and document your impact.', color: 'from-purple-500 to-violet-600' },
+    { icon: Map, title: 'Live Cleaning Drive Map', desc: 'Discover nearby active cleaning drives, eco groups, and recycling centers on an interactive map.', color: 'from-green-500 to-emerald-600' },
+    { icon: Sparkles, title: 'Smart Disposal Guidance', desc: 'Get AI-powered recommendations on how to segregate, prepare, and properly dispose of any waste item.', color: 'from-blue-500 to-cyan-600' },
+    { icon: Building2, title: 'Municipal Integration (KDMC)', desc: 'Coordinate with Kalyan-Dombivli Municipal schedules for garbage collection alerts and ward updates.', color: 'from-teal-500 to-green-600' },
+    { icon: Mic, title: 'Multilingual AI Assistant', desc: 'Interactive voice-based assistant communicating in 8+ languages to guide waste segregation.', color: 'from-purple-500 to-violet-600' },
+    { icon: Camera, title: 'AI Waste Scanner', desc: 'Snap a photo and let AI identify the waste type, correct bin, and recycling options instantly.', color: 'from-emerald-500 to-teal-600' },
+    { icon: Users, title: 'Community Groups', desc: 'Find eco-conscious people near you, create cleaning groups, and make a collective impact.', color: 'from-sky-500 to-blue-600' },
+    { icon: CalendarCheck, title: 'Cleaning Drives', desc: 'Organize or join local cleanup events, track participation, and document your impact.', color: 'from-indigo-500 to-purple-600' },
     { icon: Trophy, title: 'Rewards & Leaderboard', desc: 'Earn points for every contribution, unlock achievements, and compete on leaderboards.', color: 'from-orange-500 to-amber-600' },
   ]
 

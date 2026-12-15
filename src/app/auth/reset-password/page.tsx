@@ -1,7 +1,7 @@
 'use client'
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/frontend/services/supabaseClient'
 import { Leaf, Lock } from 'lucide-react'
 import toast from 'react-hot-toast'
 

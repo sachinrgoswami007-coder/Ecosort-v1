@@ -1,4 +1,4 @@
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { createServerSupabaseClient } from '@/backend/db/supabaseServer'
 import { NextResponse } from 'next/server'
 
 export async function GET(request: Request) {

@@ -1,8 +1,10 @@
 'use client'
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/client'
-import { Leaf, Mail, Lock, User, Eye, EyeOff, ArrowLeft } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { createClient } from '@/frontend/services/supabaseClient'
+import { isSupabaseConfigured } from '@/frontend/hooks/useAuth'
+import { Leaf, Mail, Lock, User, Eye, EyeOff, ArrowLeft, Info } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export default function RegisterPage() {
@@ -13,6 +15,7 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  const router = useRouter()
   const supabase = createClient()
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -29,6 +32,17 @@ export default function RegisterPage() {
       toast.error('Passwords do not match')
       return
     }
+
+    if (!isSupabaseConfigured) {
+      localStorage.setItem(
+        'ecosort_demo_user',
+        JSON.stringify({ full_name: fullName.trim(), email: email.trim() })
+      )
+      toast.success('Entered Local Demo Mode!')
+      router.push('/dashboard')
+      return
+    }
+
     setLoading(true)
     try {
       const { error } = await supabase.auth.signUp({
@@ -86,7 +100,23 @@ export default function RegisterPage() {
             <ArrowLeft className="h-4 w-4" /> Back to login
           </Link>
           <h2 className="text-2xl font-bold text-green-800 mb-2">Create account</h2>
-          <p className="text-gray-500 mb-6">Join the EcoSort community</p>
+          <p className="text-gray-500 mb-4">Join the EcoSort community</p>
+
+          {!isSupabaseConfigured && (
+            <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+              <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">Local Demo Mode Active</p>
+                <p className="mt-0.5">
+                  Supabase credentials are not set in <code>.env.local</code>. Submitting will sign you into the local preview dashboard, or{' '}
+                  <Link href="/dashboard" className="underline font-semibold text-green-800">
+                    open Dashboard directly
+                  </Link>
+                  .
+                </p>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleRegister} className="space-y-4">
             <div>
