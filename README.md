@@ -5,7 +5,7 @@
   <a href="https://ecosort-v1-ofqb.vercel.app/">
     <img src="https://img.shields.io/badge/LIVE%20DEMO-Visit%20EcoSort-16A34A?style=for-the-badge" alt="Live Demo"/>
   </a>
-  <a href="">
+  <a href="https://github.com/sachinrgoswami007-coder/Ecosort-v1.git">
     <img src="https://img.shields.io/badge/GitHub-View%20Repository-181717?style=for-the-badge&logo=github" alt="GitHub Repository"/>
   </a>
 </p>
